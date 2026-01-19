@@ -7,14 +7,14 @@
 
 import Foundation
 import CoreGraphics
-import simd
 
 struct DomeCalibration: Equatable, Codable {
-    var normalizedOutputRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+    /// 1.0 = quadrado menor igual ao quadrado maior; menor que 1 reduz.
+    var innerSquareScale: Float = 1.0
 
-    var uvOffset: SIMD2<Float> = .zero
-    var uvScale: SIMD2<Float> = SIMD2<Float>(1, 1)
+    /// Escala relativa dos 4 tiles dentro do círculo (0.2 .. 1.0 típico)
+    var tileScale: Float = 0.55
 
-    var fisheyeStrength: Float = 1.0
-    var preRotateRadians: Float = 0.0
+    /// Distorção “achatada” leve (0 = sem distorção).
+    var tileSquash: Float = 0.12
 }

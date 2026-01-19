@@ -16,6 +16,19 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             DomeProjectorView(vm: vm)
+                .overlay {
+                    KeyEventView { event in
+                        switch event.keyCode {
+                        case 123: // ←
+                            vm.previousPage()
+                        case 124: // →
+                            vm.nextPage()
+                        default:
+                            break
+                        }
+                    }
+                    .frame(width: 0, height: 0)
+                }
                 .overlay(alignment: .topLeading) {
                     if let errorText {
                         Text(errorText)
@@ -29,38 +42,60 @@ struct ContentView: View {
 
             Divider()
 
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 Button("Abrir PDF") { showImporter = true }
 
-                Text("Fisheye")
+                // Slider 1: quadrado menor (100% -> diminui)
+                Text("Quadrado")
                 Slider(
                     value: Binding(
-                        get: { Double(vm.calibration.fisheyeStrength) },
-                        set: { vm.calibration.fisheyeStrength = Float($0) }
+                        get: { Double(vm.calibration.innerSquareScale) },
+                        set: { vm.calibration.innerSquareScale = Float($0) }
                     ),
-                    in: 0.5...2.0
+                    in: 0.20...1.0
                 )
-                .frame(width: 220)
+                .frame(width: 240)
+                Text("\(Int(vm.calibration.innerSquareScale * 100))%")
+                    .monospacedDigit()
+                    .frame(width: 52, alignment: .leading)
 
-                Text("Rot")
+                // Slider 2: tamanho relativo das 4 projeções
+                Text("Tiles")
                 Slider(
                     value: Binding(
-                        get: { Double(vm.calibration.preRotateRadians) },
-                        set: { vm.calibration.preRotateRadians = Float($0) }
+                        get: { Double(vm.calibration.tileScale) },
+                        set: { vm.calibration.tileScale = Float($0) }
                     ),
-                    in: -3.14...3.14
+                    in: 0.20...0.95
                 )
-                .frame(width: 220)
+                .frame(width: 240)
+
+                // (Extra útil) squash inicial — opcional, mas recomendo manter pra você testar no domo depois.
+                Text("Squash")
+                Slider(
+                    value: Binding(
+                        get: { Double(vm.calibration.tileSquash) },
+                        set: { vm.calibration.tileSquash = Float($0) }
+                    ),
+                    in: 0.0...0.35
+                )
+                .frame(width: 200)
+                
+                Button("◀︎ Anterior") {
+                    vm.previousPage()
+                }
+                .disabled(vm.currentPage == 0)
+
+                Button("Próximo ▶︎") {
+                    vm.nextPage()
+                }
+                .disabled(vm.currentPage + 1 >= vm.pageCount)
+
+                Text("Página \(vm.currentPage + 1) / \(max(vm.pageCount, 1))")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
 
                 Spacer()
-
-                Button("Full Rect") {
-                    vm.calibration.normalizedOutputRect = CGRect(x: 0, y: 0, width: 1, height: 1)
-                }
-
-                Button("Topo Esq") {
-                    vm.calibration.normalizedOutputRect = CGRect(x: 0, y: 0, width: 0.6, height: 0.6)
-                }
             }
             .padding(10)
         }
@@ -73,11 +108,9 @@ struct ContentView: View {
                 do {
                     let url = try result.get().first!
 
-                    // ✅ IMPORTANTÍSSIMO no macOS sandbox
+                    // sandbox macOS
                     let didStart = url.startAccessingSecurityScopedResource()
-                    defer {
-                        if didStart { url.stopAccessingSecurityScopedResource() }
-                    }
+                    defer { if didStart { url.stopAccessingSecurityScopedResource() } }
 
                     try await vm.open(url: url)
                     errorText = nil

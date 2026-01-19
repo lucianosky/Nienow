@@ -23,6 +23,9 @@ final class DomeWarpRenderer: NSObject, MTKViewDelegate {
 
     private var texture: MTLTexture?
 
+    // para mesh
+    private var lastDrawableSize: CGSize = .zero
+
     init?(mtkView: MTKView) {
         guard let dev = MTLCreateSystemDefaultDevice(),
               let q = dev.makeCommandQueue()
@@ -84,6 +87,10 @@ final class DomeWarpRenderer: NSObject, MTKViewDelegate {
         }
     }
 
+    func setDrawableSize(_ size: CGSize) {
+        self.lastDrawableSize = size
+    }
+
     func draw(in view: MTKView) {
         guard let drawable = view.currentDrawable,
               let rpd = view.currentRenderPassDescriptor,
@@ -110,5 +117,7 @@ final class DomeWarpRenderer: NSObject, MTKViewDelegate {
         cmd.commit()
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        self.lastDrawableSize = size
+    }
 }

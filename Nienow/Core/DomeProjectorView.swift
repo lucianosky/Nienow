@@ -17,44 +17,46 @@ struct DomeProjectorView: NSViewRepresentable {
         return view
     }
 
+    @MainActor
     func updateNSView(_ nsView: MTKView, context: Context) {
-        context.coordinator.update(view: nsView,
-                                   calibration: vm.calibration,
-                                   frame: vm.renderedFrame,
-                                   redrawToken: vm.redrawToken)
+        context.coordinator.update(view: nsView, vm: vm)
     }
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator {
         private var renderer: DomeWarpRenderer?
         private var lastCalibration: DomeCalibration?
         private var lastRedrawToken: UInt64 = 0
+        private var lastDrawableSize: CGSize = .zero
 
         func attach(to mtkView: MTKView) {
             guard let r = DomeWarpRenderer(mtkView: mtkView) else { return }
             self.renderer = r
             self.lastCalibration = nil
+            self.lastDrawableSize = mtkView.drawableSize
+            // Mesh será criada no update()
         }
 
-        func update(view: MTKView,
-                    calibration: DomeCalibration,
-                    frame: CGImage?,
-                    redrawToken: UInt64) {
-
+        @MainActor
+        func update(view: MTKView, vm: ProjectorViewModel) {
             guard let renderer else { return }
 
-            if calibration != lastCalibration {
-                lastCalibration = calibration
-                let mesh = DomeWarpMesh.makeGrid(subdivX: 80, subdivY: 80, calibration: calibration)
+            let ds = view.drawableSize
+            let sizeChanged = ds != lastDrawableSize
+            if sizeChanged { lastDrawableSize = ds }
+
+            if vm.calibration != lastCalibration || sizeChanged {
+                lastCalibration = vm.calibration
+                let mesh = DomeWarpMesh.makeFourTiles(drawableSize: ds,
+                                                      calibration: vm.calibration,
+                                                      subdiv: 60)
                 renderer.updateMesh(mesh)
             }
 
-            if redrawToken != lastRedrawToken {
-                lastRedrawToken = redrawToken
-                if let frame {
+            if vm.redrawToken != lastRedrawToken {
+                lastRedrawToken = vm.redrawToken
+                if let frame = vm.renderedFrame {
                     renderer.updateTexture(from: frame)
                 }
             }
